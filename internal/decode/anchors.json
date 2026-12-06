@@ -1,0 +1,529 @@
+{
+ "as-number": [
+  {
+   "arg": "/routing/bgp/connection add as",
+   "path": "",
+   "since": "7.20beta2"
+  },
+  {
+   "arg": "/routing/bgp/template add as",
+   "path": "",
+   "since": "7.20beta2"
+  }
+ ],
+ "blob": [
+  {
+   "arg": "/figman/local add params",
+   "path": "",
+   "since": "7.11beta4",
+   "until": "7.18.2"
+  },
+  {
+   "arg": "/figman/remote add params",
+   "path": "",
+   "since": "7.11beta4",
+   "until": "7.18.2"
+  }
+ ],
+ "bool": [
+  {
+   "arg": "/certificate add trusted",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server add disabled",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server/ra add disabled",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server/ra add on-smart-card",
+   "path": ""
+  }
+ ],
+ "choice": [
+  {
+   "arg": "/certificate add key-size",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server add ca-cert",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server add next-ca-cert",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server/ra add fingerprint-algorithm",
+   "path": ""
+  }
+ ],
+ "code": [
+  {
+   "arg": "/ set do",
+   "path": ""
+  }
+ ],
+ "datetime": [
+  {
+   "arg": "/routing/rip/keys add valid-from",
+   "path": ""
+  },
+  {
+   "arg": "/routing/rip/keys add valid-till",
+   "path": ""
+  },
+  {
+   "arg": "/routing/rip/keys set valid-from",
+   "path": ""
+  },
+  {
+   "arg": "/routing/rip/keys set valid-till",
+   "path": ""
+  }
+ ],
+ "duration": [
+  {
+   "arg": "/certificate/scep-server add request-lifetime",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server/ra add ra-transaction-lifetime",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server/ra set ra-transaction-lifetime",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server set request-lifetime",
+   "path": ""
+  }
+ ],
+ "enum": [
+  {
+   "arg": "/certificate add key-size",
+   "path": "/alt0"
+  },
+  {
+   "arg": "/certificate/scep-server add next-ca-cert",
+   "path": "/alt1"
+  },
+  {
+   "arg": "/certificate/scep-server/ra add fingerprint-algorithm",
+   "path": "/alt0"
+  },
+  {
+   "arg": "/certificate/scep-server/ra set fingerprint-algorithm",
+   "path": "/alt0"
+  }
+ ],
+ "file-path": [
+  {
+   "arg": "/file add name",
+   "path": "/alt0"
+  },
+  {
+   "arg": "/file set name",
+   "path": "/alt0"
+  }
+ ],
+ "flags": [
+  {
+   "arg": "/certificate add key-usage",
+   "path": ""
+  },
+  {
+   "arg": "/certificate set key-usage",
+   "path": ""
+  },
+  {
+   "arg": "/queue/type add pcq-classifier",
+   "path": ""
+  },
+  {
+   "arg": "/queue/type set pcq-classifier",
+   "path": ""
+  }
+ ],
+ "host": [
+  {
+   "arg": "/ip/route add dst-address",
+   "path": ""
+  },
+  {
+   "arg": "/ip/route add gateway",
+   "path": ""
+  },
+  {
+   "arg": "/ip/route add pref-src",
+   "path": ""
+  },
+  {
+   "arg": "/ip/route set dst-address",
+   "path": ""
+  }
+ ],
+ "int": [
+  {
+   "arg": "/certificate add days-valid",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server add days-valid",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server set days-valid",
+   "path": ""
+  },
+  {
+   "arg": "/certificate set days-valid",
+   "path": ""
+  }
+ ],
+ "int-range": [
+  {
+   "arg": "/interface/ethernet/switch/rule add dst-port",
+   "path": ""
+  },
+  {
+   "arg": "/interface/ethernet/switch/rule add src-port",
+   "path": ""
+  },
+  {
+   "arg": "/interface/ethernet/switch/rule set dst-port",
+   "path": ""
+  },
+  {
+   "arg": "/interface/ethernet/switch/rule set src-port",
+   "path": ""
+  }
+ ],
+ "ipv4": [
+  {
+   "arg": "/interface/bridge/calea add sniff-target",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge/calea set sniff-target",
+   "path": ""
+  },
+  {
+   "arg": "/interface/eoip add local-address",
+   "path": ""
+  },
+  {
+   "arg": "/interface/eoip set local-address",
+   "path": ""
+  }
+ ],
+ "ipv4-prefix": [
+  {
+   "arg": "/ppp/l2tp-secret add address",
+   "path": "/u0"
+  },
+  {
+   "arg": "/ppp/l2tp-secret set address",
+   "path": "/u0"
+  }
+ ],
+ "ipv4-range": [
+  {
+   "arg": "/ip/firewall/address-list add address",
+   "path": "/u0"
+  },
+  {
+   "arg": "/ip/firewall/address-list set address",
+   "path": "/u0"
+  },
+  {
+   "arg": "/ip/pool add ranges",
+   "path": "/elem"
+  },
+  {
+   "arg": "/ip/pool set ranges",
+   "path": "/elem"
+  }
+ ],
+ "ipv6-host": [
+  {
+   "arg": "/tool/traffic-generator/packet-template add ipv6-gateway",
+   "path": ""
+  },
+  {
+   "arg": "/tool/traffic-generator/packet-template set ipv6-gateway",
+   "path": ""
+  },
+  {
+   "arg": "/ipv6/dhcp-relay add link-address",
+   "path": ""
+  },
+  {
+   "arg": "/ipv6/dhcp-relay set link-address",
+   "path": ""
+  }
+ ],
+ "ipv6-prefix": [
+  {
+   "arg": "/ipv6/dhcp-client add prefix-hint",
+   "path": ""
+  },
+  {
+   "arg": "/ipv6/dhcp-client set prefix-hint",
+   "path": ""
+  },
+  {
+   "arg": "/ipv6/pool add prefix",
+   "path": ""
+  },
+  {
+   "arg": "/ipv6/pool set prefix",
+   "path": ""
+  }
+ ],
+ "item-list": [
+  {
+   "arg": "/certificate/crl set numbers",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server/ra set numbers",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server set numbers",
+   "path": ""
+  },
+  {
+   "arg": "/certificate set numbers",
+   "path": ""
+  }
+ ],
+ "item-ref": [
+  {
+   "arg": "/certificate add copy-from",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/crl add copy-from",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server add copy-from",
+   "path": ""
+  },
+  {
+   "arg": "/certificate/scep-server/ra add copy-from",
+   "path": ""
+  }
+ ],
+ "list": [
+  {
+   "arg": "/interface/bonding add arp-ip-targets",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bonding add slaves",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bonding set arp-ip-targets",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bonding set slaves",
+   "path": ""
+  }
+ ],
+ "mac": [
+  {
+   "arg": "/interface/bonding add forced-mac-address",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bonding set forced-mac-address",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge add admin-mac",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge/host add mac-address",
+   "path": ""
+  }
+ ],
+ "matcher": [
+  {
+   "arg": "/interface/bridge/calea add 802.3-sap",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge/calea add 802.3-type",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge/calea add arp-dst-address",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge/calea add arp-dst-mac-address",
+   "path": ""
+  }
+ ],
+ "menu-path": [
+  {
+   "arg": "/console/alias add path",
+   "path": "/alt0"
+  },
+  {
+   "arg": "/console/alias set path",
+   "path": "/alt0"
+  }
+ ],
+ "reference": [
+  {
+   "arg": "/certificate/scep-server add ca-cert",
+   "path": "/alt0"
+  },
+  {
+   "arg": "/certificate/scep-server add next-ca-cert",
+   "path": "/alt0"
+  },
+  {
+   "arg": "/certificate/scep-server/ra add template",
+   "path": "/alt0"
+  },
+  {
+   "arg": "/certificate/scep-server/ra set template",
+   "path": "/alt0"
+  }
+ ],
+ "script": [
+  {
+   "arg": "/routing/filter/rule add rule",
+   "path": "",
+   "since": "7.1rc5"
+  },
+  {
+   "arg": "/routing/filter/rule set rule",
+   "path": "",
+   "since": "7.1rc5"
+  }
+ ],
+ "set": [
+  {
+   "arg": "/certificate add subject-alt-name",
+   "path": ""
+  },
+  {
+   "arg": "/certificate set subject-alt-name",
+   "path": ""
+  },
+  {
+   "arg": "/ip/proxy set src-address",
+   "path": ""
+  },
+  {
+   "arg": "/ip/service set address",
+   "path": ""
+  }
+ ],
+ "string": [
+  {
+   "arg": "/certificate add common-name",
+   "path": ""
+  },
+  {
+   "arg": "/certificate add country",
+   "path": ""
+  },
+  {
+   "arg": "/certificate add locality",
+   "path": ""
+  },
+  {
+   "arg": "/certificate add name",
+   "path": ""
+  }
+ ],
+ "switch": [
+  {
+   "arg": "/routing/table add fib",
+   "path": ""
+  },
+  {
+   "arg": "/routing/table set fib",
+   "path": ""
+  }
+ ],
+ "time-offset": [
+  {
+   "arg": "/system/clock/manual set dst-delta",
+   "path": ""
+  },
+  {
+   "arg": "/system/clock/manual set time-zone",
+   "path": ""
+  }
+ ],
+ "tuple": [
+  {
+   "arg": "/ip/address add address",
+   "path": ""
+  },
+  {
+   "arg": "/ip/address set address",
+   "path": ""
+  },
+  {
+   "arg": "/ip/socks/connections set dst-address",
+   "path": ""
+  },
+  {
+   "arg": "/ip/socks/connections set src-address",
+   "path": ""
+  }
+ ],
+ "union": [
+  {
+   "arg": "/interface/bonding add arp-timeout",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bonding set arp-timeout",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge add arp-timeout",
+   "path": ""
+  },
+  {
+   "arg": "/interface/bridge/port add interface",
+   "path": ""
+  },
+  {
+   "arg": "/queue/simple add dst",
+   "path": "/u0",
+   "since": "7.1beta1",
+   "until": "7.1rc2",
+   "variant": true
+  }
+ ],
+ "value": [
+  {
+   "arg": "/ set value",
+   "path": ""
+  }
+ ],
+ "variable-name": [
+  {
+   "arg": "/ set name",
+   "path": ""
+  }
+ ]
+}

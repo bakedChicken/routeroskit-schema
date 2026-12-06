@@ -1,0 +1,68 @@
+#+title: routeros-schema
+
+Reads the RouterOS command schema out of the firmware packages: every menu,
+command and argument, and each argument's type. No router or virtual machine
+is involved; one ~.npk~ file is enough.
+
+* Use
+
+#+begin_src sh
+nix run . -- fetch -o work 7.25 x86 arm64
+nix run . -- extract -o work work/routeros-7.25.npk work/routeros-7.25-arm64.npk
+#+end_src
+
+~fetch~ downloads ~routeros-<version>[-<arch>].npk~ from MikroTik (~x86~ has no
+suffix). ~extract~ reads the version and architecture from each package's
+header and writes one ~<version>-<arch>.json~ per build. Packages of the same
+build given together (the main package and extra packages) go into one
+schema.
+
+* Output
+
+#+begin_src json
+{
+ "version": "7.25", "arch": "i386", "built": "2026-...", "packages": ["system"],
+ "menus": {
+  "/ip/address": {
+   "properties": {"address": 11, "disabled": 8},
+   "commands": {"set": {"address": {"type": "..."}}}
+  }
+ }
+}
+#+end_src
+
+A type is ~{"type": name, ...}~:
+
+- leaves: ~bool~, ~string~, ~ipv4~, ~ipv4-prefix~, ~ipv4-range~, ~ipv6-host~,
+  ~ipv6-prefix~, ~mac~, ~host~, ~duration~, ~datetime~, ~time-offset~, ~flags~,
+  ~switch~, ~as-number~, ~item-ref~, ~item-list~, ~file-path~, ~menu-path~,
+  ~script~, ~code~, ~value~, ~variable-name~, ~blob~
+- ~int~ and ~int-range~ carry ~min~ and ~max~
+- ~enum~ carries ~values~; ~reference~ carries ~table~ (an id from 7.20 on,
+  an address in the parser binary before; only equality within a build means
+  anything)
+- ~union~ and ~tuple~ carry ~of~ as a list; ~list~, ~set~, ~optional~ and
+  ~negatable~ carry ~of~ as one type
+- ~unknown~ carries ~class~ when the record's class has a name but its value
+  type is not in the files (most are firewall-style matchers)
+
+~properties~ are the flags of the menu's property table, not decoded.
+
+* How it works
+
+- ~internal/npk~: the package header (name, version, architecture, build
+  time) and the console type files (~nova/lib/console/<address>.mem~, also in
+  ~bndl/*/~) from the package's squashfs.
+- ~internal/menu~: the menu tree, from records that link to their parent.
+- ~internal/decode~: every argument record starts with a class word. Up to
+  7.25 it is an address in the parser binary, from 7.26 a slot in a type table
+  at the end of the record's own file; neither carries a name. Classes are
+  named from ~anchors.json~, a fixed table of arguments known to use each
+  class, some bounded to a range of versions. The record header's flag bits
+  moved between releases; ~layouts.json~ holds the nine bit layouts, and each
+  build uses the one that decodes its integer ranges and matchers without
+  impossible values.
+
+The tool fails rather than guessing: anchors that name different classes,
+two classes anchored to one, or two layouts fitting equally all stop the
+extraction.
