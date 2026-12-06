@@ -7,14 +7,18 @@ import (
 )
 
 // Type is a decoded argument type. Of holds one *Type (list, set, negatable,
-// optional) or []*Type (union, tuple).
+// optional) or []*Type (union, tuple, pattern).
 type Type struct {
-	Type     string
-	Class    string   // for "unknown": the type's class (kind name, or the build's class word in hex)
-	Values   []string // enum
-	Table    *uint32  // reference: the referenced table (an id from 7.20 on, an address in older builds)
-	Min, Max *big.Int // int, int-range
-	Of       any
+	Type       string
+	Class      string   // for "unknown": the type's class (kind name, or the build's class word in hex)
+	Values     []string // enum
+	Table      *uint32  // reference: the referenced table (an id from 7.20 on, an address in older builds)
+	Min, Max   *big.Int // int, int-range
+	Of         any
+	Name       string // pattern component name
+	Prefix     string // printable delimiter before a pattern component
+	SyntaxWord uint32 // unclassified, nonzero syntax bytes in a pattern component
+	Literal    string // literal pattern token
 }
 
 func (t *Type) MarshalJSON() ([]byte, error) {
@@ -50,6 +54,18 @@ func (t *Type) MarshalJSON() ([]byte, error) {
 	}
 	if err == nil && t.Of != nil {
 		err = field("of", t.Of)
+	}
+	if err == nil && t.Name != "" {
+		err = field("name", t.Name)
+	}
+	if err == nil && t.Prefix != "" {
+		err = field("prefix", t.Prefix)
+	}
+	if err == nil && t.SyntaxWord != 0 {
+		err = field("syntaxWord", t.SyntaxWord)
+	}
+	if err == nil && t.Literal != "" {
+		err = field("literal", t.Literal)
 	}
 	b.WriteByte('}')
 	return b.Bytes(), err

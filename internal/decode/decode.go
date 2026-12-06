@@ -131,7 +131,8 @@ type Build struct {
 	version npk.Version
 	args    map[string]uint32 // "menu command argument" -> argument record
 	lay     layout
-	known   map[uint32]string // class word -> class name
+	known   map[uint32]string   // class word -> class name
+	classes map[classKey]string // also resolves nested records outside the anchor traversal
 }
 
 func (b *Build) ckey(w uint32) classKey {
@@ -146,7 +147,11 @@ func (b *Build) class(a uint32) (uint32, string, bool) {
 	if !ok {
 		return 0, "", false
 	}
-	return w, b.known[w], true
+	k := b.known[w]
+	if k == "" && len(b.classes) != 0 {
+		k = b.classes[b.ckey(w)]
+	}
+	return w, k, true
 }
 
 func (b *Build) kindAt(a uint32) string { _, k, _ := b.class(a); return k }
@@ -323,6 +328,16 @@ func (b *Build) text(p uint32) (string, bool) {
 	return b.m.Text(p)
 }
 
+// enumName also accepts a pointer to a NUL byte: an empty token is an
+// explicit enum alternative, not a failed read.
+func (b *Build) enumName(p uint32) (string, bool) {
+	if name, ok := b.text(p); ok {
+		return name, true
+	}
+	w, ok := b.m.LE32(p)
+	return "", p != 0 && ok && byte(w) == 0
+}
+
 // values reads an enum's names. 7.23 on: entries of 12 bytes at +16 (length +20), name record at +8.
 // Earlier: entries (value..., name start, name end) of 16 or 20 bytes, array at +16 or +12.
 func (b *Build) values(o uint32) []string {
@@ -334,7 +349,12 @@ func (b *Build) values(o uint32) []string {
 				out = nil
 				break
 			}
-			n, ok := b.text(b.m.W(e + 4))
+			n, ok := b.enumName(b.m.W(e + 4))
+			if b.m.W(arr+12*i+4) == 1 && b.kindAt(e) != "" {
+				// Column enums can point to an argument record rather than
+				// a plain name; the name pointer is then in the record header.
+				n, ok = b.enumName(b.m.W(e + 12))
+			}
 			if !ok {
 				out = nil
 				break
@@ -356,7 +376,7 @@ func (b *Build) values(o uint32) []string {
 			}
 			var out []string
 			for k := uint32(0); k < ln/st; k++ {
-				n, ok := b.text(b.m.W(arr + st*k + st - 8))
+				n, ok := b.enumName(b.m.W(arr + st*k + st - 8))
 				if !ok {
 					out = nil
 					break
@@ -394,11 +414,147 @@ func (b *Build) matcherInner(a uint32) (uint32, bool) {
 	return 0, false
 }
 
+// A matcher may wrap a single negatable argument or compose several records
+// into a mini-grammar. The component table uses 52- or 48-byte rows. Its first
+// pointer addresses the syntax bytes (inline or pooled), and one of its last
+// two words points to the type record.
+type matcherPart struct {
+	rec      uint32
+	name     string
+	prefix   string
+	syntax   uint32
+	literal  string
+	optional bool
+}
+
+func (b *Build) matcherParts(a uint32) []matcherPart {
+	base, size := b.m.W(a+16), b.m.W(a+20)
+	seg := b.m.Seg(base)
+	if seg == nil || size == 0 || uint64(base)+uint64(size) > seg.End() || uint64(base)+uint64(size) >= 1<<32 {
+		return nil
+	}
+	var out []matcherPart
+	for _, stride := range []uint32{52, 48} {
+		if size%stride != 0 || size/stride > 64 {
+			continue
+		}
+		if parts := b.matcherRows(a, base, size, stride); parts != nil {
+			if out != nil {
+				return nil // two layouts passed; don't guess
+			}
+			out = parts
+		}
+	}
+	return out
+}
+
+func (b *Build) matcherRows(a, base, size, stride uint32) []matcherPart {
+	parts := make([]matcherPart, 0, size/stride)
+	for pos := base; pos < base+size; pos += stride {
+		head := b.m.W(pos)
+		first, second := b.m.W(pos+stride-8), b.m.W(pos+stride-4)
+		inFirst, inSecond := b.m.In(first), b.m.In(second)
+		if first == 0 && second == 0 && head != 0 {
+			// A fixed keyword (e.g. the old routing-filter "jump")
+			// needs no type record and is stored in the syntax string.
+			literal, ok := b.m.Name(head)
+			if !ok {
+				// Early routing filters put the adjacent delimiter
+				// in the keyword row ("select>" or "chain>").
+				keyword, named := b.m.Name(b.m.W(a + 12))
+				literal, ok = b.text(head)
+				ok = ok && named && literal == keyword+">"
+			}
+			if ok {
+				parts = append(parts, matcherPart{literal: literal})
+				continue
+			}
+		}
+		if head == 0 || inFirst == inSecond {
+			return nil
+		}
+		rec := first
+		if inSecond {
+			rec = second
+		}
+		if rec&3 != 0 || b.m.Seg(rec) != b.m.Seg(rec+12) || b.m.W(rec) == 0 {
+			return nil
+		}
+		part := matcherPart{rec: rec}
+		if head < rec && rec-head <= 4 && b.m.Seg(head) == b.m.Seg(rec) {
+			// Inline syntax is bytes, not a native-endian word. Don't include
+			// padding before the start of an unaligned token.
+			syntax, ok := b.m.LE32(rec - 4)
+			if !ok {
+				return nil
+			}
+			part.syntax = syntax >> ((4 - (rec - head)) * 8)
+			if part.syntax >= 0x20 && part.syntax <= 0x7e {
+				part.prefix, part.syntax = string(rune(part.syntax)), 0
+			}
+		} else if str, ok := b.text(head); ok {
+			part.prefix = str
+		} else if w, ok := b.m.LE32(head); !ok || byte(w) != 0 {
+			return nil
+		}
+		name, named := b.m.Name(b.m.W(rec + 12))
+		part.name = name
+		mode := b.m.W(pos + 4)
+		if inSecond && (!named || mode == 2) && (part.prefix == "!" || part.syntax == '!'<<8) {
+			part.literal, part.optional = "!", true
+		} else if inSecond && (part.prefix == "-" || part.prefix == "+") && mode == 2 {
+			part.literal, part.optional = part.prefix, true
+		} else if !named {
+			return nil
+		}
+		parts = append(parts, part)
+	}
+	return parts
+}
+
+func (b *Build) resolveMatcher(a uint32, depth int) *Type {
+	if parts := b.matcherParts(a); len(parts) != 0 {
+		if len(parts) == 2 && parts[0].literal == "!" && parts[1].literal == "" && parts[1].prefix == "" && parts[1].syntax == 0 {
+			return &Type{Type: "negatable", Of: b.resolve(parts[1].rec, depth+1)}
+		}
+		of := make([]*Type, 0, len(parts))
+		for i := 0; i < len(parts); {
+			part := parts[i]
+			if part.literal != "" && !part.optional {
+				of = append(of, &Type{Type: "literal", Literal: part.literal})
+				i++
+				continue
+			}
+			if part.literal != "" {
+				var tokens []*Type
+				for i < len(parts) && parts[i].literal != "" && parts[i].optional {
+					tokens = append(tokens, &Type{Type: "literal", Literal: parts[i].literal})
+					i++
+				}
+				of = append(of, &Type{Type: "optional", Of: unionOrOne(tokens)})
+				continue
+			}
+			t := b.resolve(part.rec, depth+1)
+			t.Name = part.name
+			t.Prefix = part.prefix
+			t.SyntaxWord = part.syntax
+			of = append(of, t)
+			i++
+		}
+		return &Type{Type: "pattern", Of: of}
+	}
+	if s, ok := b.matcherInner(a); ok {
+		return &Type{Type: "negatable", Of: b.resolve(s, depth+1)}
+	}
+	return &Type{Type: "unknown", Class: "matcher"}
+}
+
 var leaves = map[string]bool{
 	"bool": true, "string": true, "int": true, "duration": true, "ipv4": true, "mac": true, "ipv6-prefix": true,
 	"ipv4-range": true, "int-range": true, "datetime": true, "flags": true, "host": true, "ipv6-host": true,
 	"item-ref": true, "item-list": true, "file-path": true, "ipv4-prefix": true, "switch": true, "as-number": true,
 	"time-offset": true, "menu-path": true, "script": true, "variable-name": true, "value": true, "code": true, "blob": true,
+	"condition": true, "filter-expression": true,
 }
 
 func unionOrOne(of []*Type) *Type {
@@ -442,9 +598,7 @@ func (b *Build) resolve(a uint32, depth int) *Type {
 		}
 	}
 	if k == "matcher" && depth < maxDepth {
-		if s, ok := b.matcherInner(a); ok {
-			return &Type{Type: "negatable", Of: b.resolve(s, depth+1)}
-		}
+		return b.resolveMatcher(a, depth)
 	}
 	if depth > maxDepth {
 		return &Type{Type: "unknown"}
@@ -543,6 +697,11 @@ func (b *Build) steps(a uint32, path string, depth int, out []stepWord) []stepWo
 			}
 		}
 	case "matcher":
+		for i, part := range b.matcherParts(a) {
+			if part.literal == "" {
+				out = b.steps(part.rec, fmt.Sprintf("%s/part%d", path, i), depth+1, out)
+			}
+		}
 		if s, ok := b.matcherInner(a); ok {
 			out = b.steps(s, path+"/inner", depth+1, out)
 		}
@@ -645,6 +804,7 @@ func (b *Build) name(maxRounds int) error {
 				}
 			}
 		}
+		b.classes = names
 		b.known = map[uint32]string{}
 		for w := range words {
 			if k, ok := names[b.ckey(w)]; ok {

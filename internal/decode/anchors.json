@@ -1,6 +1,16 @@
 {
  "as-number": [
   {
+   "arg": "/routing/bgp/template add as",
+   "path": "/part0",
+   "until": "7.20beta2"
+  },
+  {
+   "arg": "/routing/bgp/connection add as",
+   "path": "/part0",
+   "until": "7.20beta2"
+  },
+  {
    "arg": "/routing/bgp/connection add as",
    "path": "",
    "since": "7.20beta2"
@@ -58,6 +68,12 @@
   },
   {
    "arg": "/certificate/scep-server/ra add fingerprint-algorithm",
+   "path": ""
+  }
+ ],
+ "condition": [
+  {
+   "arg": "/ if condition",
    "path": ""
   }
  ],
@@ -119,6 +135,12 @@
   {
    "arg": "/certificate/scep-server/ra set fingerprint-algorithm",
    "path": "/alt0"
+  }
+ ],
+ "filter-expression": [
+  {
+   "arg": "/ip/address find where",
+   "path": ""
   }
  ],
  "file-path": [
@@ -222,6 +244,13 @@
   }
  ],
  "ipv4-prefix": [
+  {
+   "arg": "/queue/simple add dst",
+   "path": "/u0",
+   "since": "7.1beta1",
+   "until": "7.1rc2",
+   "variant": true
+  },
   {
    "arg": "/ppp/l2tp-secret add address",
    "path": "/u0"
@@ -505,13 +534,6 @@
   {
    "arg": "/interface/bridge/port add interface",
    "path": ""
-  },
-  {
-   "arg": "/queue/simple add dst",
-   "path": "/u0",
-   "since": "7.1beta1",
-   "until": "7.1rc2",
-   "variant": true
   }
  ],
  "value": [
