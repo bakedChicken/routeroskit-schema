@@ -8,120 +8,124 @@ import (
 	"sort"
 )
 
+// Segment is a firmware memory region with a base address.
 type Segment struct {
 	Base uint32
 	Data []byte
 }
 
-func (s *Segment) End() uint64 { return uint64(s.Base) + uint64(len(s.Data)) }
+// End returns the address immediately after the segment.
+func (segment *Segment) End() uint64 { return uint64(segment.Base) + uint64(len(segment.Data)) }
 
+// Image maps firmware addresses to bytes in its segments.
 type Image struct {
 	Segs  []Segment // sorted by Base
 	Order binary.ByteOrder
 }
 
+// New constructs a firmware image with the given byte order.
 func New(segs []Segment, bigEndian bool) *Image {
-	sort.Slice(segs, func(i, j int) bool { return segs[i].Base < segs[j].Base })
-	m := &Image{Segs: segs, Order: binary.LittleEndian}
+	sort.Slice(segs, func(index, rightIndex int) bool { return segs[index].Base < segs[rightIndex].Base })
+	memory := &Image{Segs: segs, Order: binary.LittleEndian}
 	if bigEndian {
-		m.Order = binary.BigEndian
+		memory.Order = binary.BigEndian
 	}
-	return m
+	return memory
 }
 
-// Seg returns the segment holding address a.
-func (m *Image) Seg(a uint32) *Segment {
-	i := sort.Search(len(m.Segs), func(i int) bool { return m.Segs[i].End() > uint64(a) })
-	if i < len(m.Segs) && m.Segs[i].Base <= a {
-		return &m.Segs[i]
+// Seg returns the segment that contains the given address.
+func (memory *Image) Seg(address uint32) *Segment {
+	index := sort.Search(len(memory.Segs), func(index int) bool { return memory.Segs[index].End() > uint64(address) })
+	if index < len(memory.Segs) && memory.Segs[index].Base <= address {
+		return &memory.Segs[index]
 	}
 	return nil
 }
 
-// In reports whether a is inside a loaded file.
-func (m *Image) In(a uint32) bool { return m.Seg(a) != nil }
+// In reports whether the address is inside a loaded file.
+func (memory *Image) In(address uint32) bool { return memory.Seg(address) != nil }
 
-func (m *Image) bytes4(a uint32) []byte {
-	s := m.Seg(a)
-	if s == nil || uint64(a)+4 > s.End() {
+func (memory *Image) bytes4(address uint32) []byte {
+	segment := memory.Seg(address)
+	if segment == nil || uint64(address)+4 > segment.End() {
 		return nil
 	}
-	o := a - s.Base
-	return s.Data[o : o+4]
+	offset := address - segment.Base
+	return segment.Data[offset : offset+4]
 }
 
 // U32 reads a word in the build's byte order.
-func (m *Image) U32(a uint32) (uint32, bool) {
-	b := m.bytes4(a)
-	if b == nil {
+func (memory *Image) U32(address uint32) (uint32, bool) {
+	wordBytes := memory.bytes4(address)
+	if wordBytes == nil {
 		return 0, false
 	}
-	return m.Order.Uint32(b), true
+	return memory.Order.Uint32(wordBytes), true
 }
 
 // W is U32 with 0 for an unreadable address.
-func (m *Image) W(a uint32) uint32 { v, _ := m.U32(a); return v }
+func (memory *Image) W(address uint32) uint32 { word, _ := memory.U32(address); return word }
 
 // LE32 reads a word little-endian whatever the build's byte order.
-func (m *Image) LE32(a uint32) (uint32, bool) {
-	b := m.bytes4(a)
-	if b == nil {
+func (memory *Image) LE32(address uint32) (uint32, bool) {
+	wordBytes := memory.bytes4(address)
+	if wordBytes == nil {
 		return 0, false
 	}
-	return binary.LittleEndian.Uint32(b), true
+	return binary.LittleEndian.Uint32(wordBytes), true
 }
 
 // U64 reads two words in the build's byte order.
-func (m *Image) U64(a uint32) uint64 {
-	lo, hi := m.W(a), m.W(a+4)
-	if m.Order == binary.BigEndian {
+func (memory *Image) U64(address uint32) uint64 {
+	lo, hi := memory.W(address), memory.W(address+4)
+	if memory.Order == binary.BigEndian {
 		lo, hi = hi, lo
 	}
 	return uint64(hi)<<32 | uint64(lo)
 }
 
-// raw returns the bytes from a up to the next NUL (or up to the segment's last byte when there is none).
-func (m *Image) raw(a uint32) ([]byte, bool) {
-	s := m.Seg(a)
-	if s == nil {
+// raw returns the bytes from the address up to the next NUL (or up to the segment's last byte when there is none).
+func (memory *Image) raw(address uint32) ([]byte, bool) {
+	segment := memory.Seg(address)
+	if segment == nil {
 		return nil, false
 	}
-	o := int(a - s.Base)
-	e := bytes.IndexByte(s.Data[o:], 0)
-	if e < 0 {
-		if o >= len(s.Data)-1 {
+	offset := int(address - segment.Base)
+	terminator := bytes.IndexByte(segment.Data[offset:], 0)
+	if terminator < 0 {
+		if offset >= len(segment.Data)-1 {
 			return nil, true
 		}
-		return s.Data[o : len(s.Data)-1], true
+		return segment.Data[offset : len(segment.Data)-1], true
 	}
-	return s.Data[o : o+e], true
+	return segment.Data[offset : offset+terminator], true
 }
 
 // Name reads a menu, command or argument name: lower-case letters, digits and ./-_, at most 64 bytes.
-func (m *Image) Name(a uint32) (string, bool) {
-	t, ok := m.raw(a)
-	if !ok || len(t) == 0 || len(t) > 64 {
+func (memory *Image) Name(address uint32) (string, bool) {
+	rawText, ok := memory.raw(address)
+	if !ok || len(rawText) == 0 || len(rawText) > 64 {
 		return "", false
 	}
-	for i, c := range t {
-		lower := c >= 'a' && c <= 'z' || c >= '0' && c <= '9'
-		if !lower && (i == 0 || (c != '.' && c != '/' && c != '-' && c != '_')) {
+	for index, character := range rawText {
+		lower := character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
+		if !lower && (index == 0 || (character != '.' && character != '/' && character != '-' && character != '_')) {
 			return "", false
 		}
 	}
-	return string(t), true
+	return string(rawText), true
 }
 
 // Text reads a printable string of 1 to 69 bytes.
-func (m *Image) Text(a uint32) (string, bool) {
-	t, ok := m.raw(a)
-	if !ok || len(t) == 0 || len(t) >= 70 {
+func (memory *Image) Text(address uint32) (string, bool) {
+	rawText, ok := memory.raw(address)
+	if !ok || len(rawText) == 0 || len(rawText) >= 70 {
 		return "", false
 	}
-	for _, c := range t {
-		if c < 32 || c >= 127 {
+	for _, character := range rawText {
+		if character < 32 || character >= 127 {
 			return "", false
 		}
 	}
-	return string(t), true
+	return string(rawText), true
 }

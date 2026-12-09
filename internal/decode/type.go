@@ -6,67 +6,79 @@ import (
 	"math/big"
 )
 
-// Type is a decoded argument type. Of holds one *Type (list, set, negatable,
-// optional) or []*Type (union, tuple, pattern).
+// Type describes a decoded argument.
 type Type struct {
 	Type       string
 	Class      string   // for "unknown": the type's class (kind name, or the build's class word in hex)
 	Values     []string // enum
 	Table      *uint32  // reference: the referenced table (an id from 7.20 on, an address in older builds)
 	Min, Max   *big.Int // int, int-range
-	Of         any
-	Name       string // pattern component name
-	Prefix     string // printable delimiter before a pattern component
-	SyntaxWord uint32 // unclassified, nonzero syntax bytes in a pattern component
-	Literal    string // literal pattern token
+	Element    *Type    // list, set, negatable, optional
+	Members    []*Type  // union, tuple, pattern
+	Name       string   // pattern component name
+	Prefix     string   // printable delimiter before a pattern component
+	SyntaxWord uint32   // unclassified, nonzero syntax bytes in a pattern component
+	Literal    string   // literal pattern token
 }
 
-func (t *Type) MarshalJSON() ([]byte, error) {
-	var b bytes.Buffer
-	b.WriteString(`{"type":`)
-	field := func(k string, v any) error {
-		b.WriteString(`,"` + k + `":`)
-		j, err := json.Marshal(v)
-		b.Write(j)
-		return err
+// MarshalJSON encodes a RouterOS argument type.
+func (argumentType *Type) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteString(`{"type":`)
+	field := func(fieldName string, fieldValue any) error {
+		buffer.WriteString(`,"`)
+		buffer.WriteString(fieldName)
+		buffer.WriteString(`":`)
+		encoder := json.NewEncoder(&buffer)
+		encoder.SetEscapeHTML(false)
+		if err := encoder.Encode(fieldValue); err != nil {
+			return err
+		}
+		buffer.Truncate(buffer.Len() - 1) // Encode appends a newline.
+		return nil
 	}
-	j, _ := json.Marshal(t.Type)
-	b.Write(j)
+	encodedKind, _ := json.Marshal(argumentType.Type)
+	buffer.Write(encodedKind)
 	var err error
-	switch t.Type {
+	switch argumentType.Type {
 	case "unknown":
-		if t.Class != "" {
-			err = field("class", t.Class)
+		if argumentType.Class != "" {
+			err = field("class", argumentType.Class)
 		}
 	case "enum":
-		v := t.Values
-		if v == nil {
-			v = []string{}
+		enumValues := argumentType.Values
+		if enumValues == nil {
+			enumValues = []string{}
 		}
-		err = field("values", v)
+		err = field("values", enumValues)
 	case "reference":
-		err = field("table", t.Table)
+		err = field("table", argumentType.Table)
 	}
-	if err == nil && t.Min != nil {
-		if err = field("min", t.Min); err == nil {
-			err = field("max", t.Max)
+	if err == nil && argumentType.Min != nil {
+		if err = field("min", argumentType.Min); err == nil {
+			err = field("max", argumentType.Max)
 		}
 	}
-	if err == nil && t.Of != nil {
-		err = field("of", t.Of)
+	if err == nil {
+		switch argumentType.Type {
+		case "list", "set", "negatable", "optional":
+			err = field("of", argumentType.Element)
+		case "union", "tuple", "pattern":
+			err = field("of", argumentType.Members)
+		}
 	}
-	if err == nil && t.Name != "" {
-		err = field("name", t.Name)
+	if err == nil && argumentType.Name != "" {
+		err = field("name", argumentType.Name)
 	}
-	if err == nil && t.Prefix != "" {
-		err = field("prefix", t.Prefix)
+	if err == nil && argumentType.Prefix != "" {
+		err = field("prefix", argumentType.Prefix)
 	}
-	if err == nil && t.SyntaxWord != 0 {
-		err = field("syntaxWord", t.SyntaxWord)
+	if err == nil && argumentType.SyntaxWord != 0 {
+		err = field("syntaxWord", argumentType.SyntaxWord)
 	}
-	if err == nil && t.Literal != "" {
-		err = field("literal", t.Literal)
+	if err == nil && argumentType.Literal != "" {
+		err = field("literal", argumentType.Literal)
 	}
-	b.WriteByte('}')
-	return b.Bytes(), err
+	buffer.WriteByte('}')
+	return buffer.Bytes(), err
 }

@@ -2,29 +2,30 @@ package decode
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"testing"
 
 	"github.com/bakedChicken/routeros-schema/internal/image"
 )
 
-func TestTables(t *testing.T) {
+func TestTables(test *testing.T) {
 	if len(layouts) != 9 {
-		t.Fatalf("%d layouts", len(layouts))
+		test.Fatalf("%d layouts", len(layouts))
 	}
 	for kind, as := range anchors {
 		if len(as) == 0 {
-			t.Errorf("%s: no anchors", kind)
+			test.Errorf("%s: no anchors", kind)
 		}
 	}
 }
 
 // A big-endian build stores the flags word byte-swapped relative to the layout tables.
-func TestBigEndianLayout(t *testing.T) {
+func TestBigEndianLayout(test *testing.T) {
 	le, be := makeLayout(8, false), makeLayout(8, true)
-	for bit := 0; bit < 32; bit++ {
+	for bit := range 32 {
 		swapped := (3-bit/8)*8 + bit%8
 		if le.flags.tr(1<<bit) != be.flags.tr(1<<swapped) {
-			t.Errorf("bit %d", bit)
+			test.Errorf("bit %d", bit)
 		}
 	}
 }
@@ -32,34 +33,34 @@ func TestBigEndianLayout(t *testing.T) {
 // The two argument classes describe different expressions; neither is a bool
 // literal or an arbitrary string. A matching class word can also appear on
 // other commands in the same build.
-func TestConditionAndFilterClasses(t *testing.T) {
+func TestConditionAndFilterClasses(test *testing.T) {
 	const base = uint32(0x1000)
 	data := make([]byte, 12)
 	binary.LittleEndian.PutUint32(data[0:], 0x2000)
 	binary.LittleEndian.PutUint32(data[4:], 0x3000)
 	binary.LittleEndian.PutUint32(data[8:], 0x3000)
 
-	b := &Build{
-		m: image.New([]image.Segment{{Base: base, Data: data}}, false),
+	decoder := &Build{
+		memory: image.New([]image.Segment{{Base: base, Data: data}}, false),
 		args: map[string]uint32{
 			"/ if condition":          base,
 			"/ip/address find where":  base + 4,
 			"/ip/address print where": base + 8,
 		},
 	}
-	if err := b.name(1); err != nil {
-		t.Fatal(err)
+	if err := decoder.applyDirectAnchors(); err != nil {
+		test.Fatal(err)
 	}
 	for addr, want := range map[uint32]string{
 		base: "condition", base + 4: "filter-expression", base + 8: "filter-expression",
 	} {
-		if got := b.Arg(addr).Type; got != want {
-			t.Errorf("type at %#x = %q, want %q", addr, got, want)
+		if got := decoder.Arg(addr).Type; got != want {
+			test.Errorf("type at %#x = %q, want %q", addr, got, want)
 		}
 	}
 }
 
-func TestMatcherPattern(t *testing.T) {
+func TestMatcherPattern(test *testing.T) {
 	for _, tt := range []struct {
 		name      string
 		row       uint32
@@ -69,15 +70,15 @@ func TestMatcherPattern(t *testing.T) {
 		{"inline-52-little", 52, binary.LittleEndian, false},
 		{"pooled-48-big", 48, binary.BigEndian, true},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			const base, a, table = uint32(0x1000), uint32(0x1000), uint32(0x1040)
+		test.Run(tt.name, func(test *testing.T) {
+			const base, recordAddr, table = uint32(0x1000), uint32(0x1000), uint32(0x1040)
 			const r1, r2 = uint32(0x1104), uint32(0x1144)
 			const n1, n2 = uint32(0x1200), uint32(0x1220)
 			data := make([]byte, 0x300)
 			put := func(at, value uint32) { tt.order.PutUint32(data[at-base:], value) }
-			put(a, 0x2000)
-			put(a+16, table)
-			put(a+20, tt.row*2)
+			put(recordAddr, 0x2000)
+			put(recordAddr+16, table)
+			put(recordAddr+20, tt.row*2)
 			put(r1, 0x2004)
 			put(r1+12, n1)
 			copy(data[n1-base:], "start")
@@ -95,41 +96,41 @@ func TestMatcherPattern(t *testing.T) {
 				put(table+tt.row, 0x1250)
 				copy(data[0x1250-base:], "-")
 			}
-			b := Build{
-				m:     image.New([]image.Segment{{Base: base, Data: data}}, tt.bigEndian),
-				known: map[uint32]string{0x2000: "matcher", 0x2004: "duration"},
+			decoder := Build{
+				memory: image.New([]image.Segment{{Base: base, Data: data}}, tt.bigEndian),
+				known:  map[uint32]string{0x2000: "matcher", 0x2004: "duration"},
 			}
-			got := b.Arg(a)
-			parts, ok := got.Of.([]*Type)
-			if got.Type != "pattern" || !ok || len(parts) != 2 {
-				t.Fatalf("matcher did not decode to two typed fields: %+v", got)
+			got := decoder.Arg(recordAddr)
+			parts := got.Members
+			if got.Type != "pattern" || len(parts) != 2 {
+				test.Fatalf("matcher did not decode to two typed fields: %+v", got)
 			}
 			if parts[0].Name != "start" || parts[0].Type != "duration" || parts[0].Prefix != "" ||
 				parts[1].Name != "end" || parts[1].Type != "duration" || parts[1].Prefix != "-" {
-				t.Fatalf("wrong components: %+v, %+v", parts[0], parts[1])
+				test.Fatalf("wrong components: %+v, %+v", parts[0], parts[1])
 			}
 			put(table+2*tt.row-8, 0) // missing typed component is a decoding error
-			if got := b.Arg(a); got.Type != "unknown" {
-				t.Fatalf("undecodable matcher was accepted: %+v", got)
+			if got := decoder.Arg(recordAddr); got.Type != "unknown" {
+				test.Fatalf("undecodable matcher was accepted: %+v", got)
 			}
 		})
 	}
 }
 
-func TestClassResolutionUsesBuildSlotForUnseenWord(t *testing.T) {
+func TestClassResolutionUsesBuildSlotForUnseenWord(test *testing.T) {
 	one, two := make([]byte, 16), make([]byte, 16)
 	binary.LittleEndian.PutUint32(two, 0x200c)
-	b := Build{
-		m:       image.New([]image.Segment{{Base: 0x1000, Data: one}, {Base: 0x2000, Data: two}}, false),
-		classes: map[classKey]string{{slot: true, v: 4}: "file-path"},
+	decoder := Build{
+		memory:  image.New([]image.Segment{{Base: 0x1000, Data: one}, {Base: 0x2000, Data: two}}, false),
+		classes: map[classKey]string{{slot: true, keyValue: 4}: "file-path"},
 		known:   map[uint32]string{0x100c: "file-path"},
 	}
-	if got := b.Arg(0x2000).Type; got != "file-path" {
-		t.Fatalf("equivalent unseen class = %q, want file-path", got)
+	if got := decoder.Arg(0x2000).Type; got != "file-path" {
+		test.Fatalf("equivalent unseen class = %q, want file-path", got)
 	}
 }
 
-func TestEnumCanContainEmptyToken(t *testing.T) {
+func TestEnumCanContainEmptyToken(test *testing.T) {
 	const base = uint32(0x1000)
 	data := make([]byte, 128)
 	put := func(off, value uint32) { binary.LittleEndian.PutUint32(data[off:], value) }
@@ -141,14 +142,14 @@ func TestEnumCanContainEmptyToken(t *testing.T) {
 	put(table+16+8, base+none)
 	put(table+16+12, base+none+5)
 	copy(data[none:], "none")
-	b := Build{m: image.New([]image.Segment{{Base: base, Data: data}}, false)}
-	got := b.values(base)
+	decoder := Build{memory: image.New([]image.Segment{{Base: base, Data: data}}, false)}
+	got := decoder.values(base)
 	if len(got) != 2 || got[0] != "" || got[1] != "none" {
-		t.Fatalf("old enum values = %q, want empty token and none", got)
+		test.Fatalf("old enum values = %q, want empty token and none", got)
 	}
 }
 
-func TestColumnEnumReadsReferencedArgumentName(t *testing.T) {
+func TestColumnEnumReadsReferencedArgumentName(test *testing.T) {
 	const base = uint32(0x1000)
 	data := make([]byte, 128)
 	put := func(off, value uint32) { binary.LittleEndian.PutUint32(data[off:], value) }
@@ -160,9 +161,40 @@ func TestColumnEnumReadsReferencedArgumentName(t *testing.T) {
 	put(rec, 0x2000)
 	put(rec+12, base+name)
 	copy(data[name:], "status")
-	b := Build{m: image.New([]image.Segment{{Base: base, Data: data}}, false), known: map[uint32]string{0x2000: "string"}}
-	got := b.values(base)
-	if len(got) != 1 || got[0] != "status" {
-		t.Fatalf("column enum = %q, want status", got)
+	for _, known := range []map[uint32]string{nil, {0x2000: "string"}} {
+		decoder := Build{memory: image.New([]image.Segment{{Base: base, Data: data}}, false), known: known}
+		got := decoder.values(base)
+		if len(got) != 1 || got[0] != "status" {
+			test.Fatalf("column enum = %q with classes %v, want status", got, known)
+		}
+	}
+}
+
+// A missing first tuple member must leave the second at /t1 for anchors.
+// JSON includes only the members found, in their original order.
+func TestNestedListWithSparseTuple(test *testing.T) {
+	const list, tuple, value = 0x1000, 0x1020, 0x1040
+	data := make([]byte, 0x44)
+	put := func(address, word uint32) { binary.LittleEndian.PutUint32(data[address-list:], word) }
+	put(list, 1)
+	put(list+20, tuple)
+	put(tuple, 2)
+	put(tuple+28, value)
+	put(value, 3)
+	decoder := Build{
+		memory: image.New([]image.Segment{{Base: list, Data: data}}, false),
+		known:  map[uint32]string{1: "list", 2: "tuple", 3: "bool"},
+	}
+	steps := decoder.steps(list, "", 0, nil)
+	if len(steps) != 3 || steps[2].path != "/elem/t1" || steps[2].word != 3 {
+		test.Fatalf("unexpected anchor path or class: %+v", steps)
+	}
+	encoded, err := json.Marshal(decoder.Arg(list))
+	if err != nil {
+		test.Fatal(err)
+	}
+	const want = `{"type":"list","of":{"type":"tuple","of":[{"type":"bool"}]}}`
+	if string(encoded) != want {
+		test.Errorf("decoded list = %s, want %s", encoded, want)
 	}
 }

@@ -51,6 +51,13 @@
   {
    "arg": "/certificate/scep-server/ra add on-smart-card",
    "path": ""
+  },
+  {
+   "arg": "/routing/id add disabled",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "choice": [
@@ -69,6 +76,13 @@
   {
    "arg": "/certificate/scep-server/ra add fingerprint-algorithm",
    "path": ""
+  },
+  {
+   "arg": "/routing/rule add action",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "condition": [
@@ -81,6 +95,13 @@
   {
    "arg": "/ set do",
    "path": ""
+  },
+  {
+   "arg": "/routing/stats info do",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "datetime": [
@@ -99,6 +120,13 @@
   {
    "arg": "/routing/rip/keys set valid-till",
    "path": ""
+  },
+  {
+   "arg": "/system/clock set date",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "duration": [
@@ -117,6 +145,13 @@
   {
    "arg": "/certificate/scep-server set request-lifetime",
    "path": ""
+  },
+  {
+   "arg": "/routing/id print interval",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "enum": [
@@ -135,12 +170,26 @@
   {
    "arg": "/certificate/scep-server/ra set fingerprint-algorithm",
    "path": "/alt0"
+  },
+  {
+   "arg": "/routing/rule add action",
+   "path": "/alt0",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "filter-expression": [
   {
    "arg": "/ip/address find where",
    "path": ""
+  },
+  {
+   "arg": "/routing/id find where",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "file-path": [
@@ -169,6 +218,13 @@
   {
    "arg": "/queue/type set pcq-classifier",
    "path": ""
+  },
+  {
+   "arg": "/routing/bgp/template add address-families",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "host": [
@@ -187,6 +243,13 @@
   {
    "arg": "/ip/route set dst-address",
    "path": ""
+  },
+  {
+   "arg": "/routing/bgp/rpki add address",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "int": [
@@ -205,6 +268,13 @@
   {
    "arg": "/certificate set days-valid",
    "path": ""
+  },
+  {
+   "arg": "/routing/bgp/rpki add port",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "int-range": [
@@ -223,6 +293,13 @@
   {
    "arg": "/interface/ethernet/switch/rule set src-port",
    "path": ""
+  },
+  {
+   "arg": "/routing/fantasy add scope",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "ipv4": [
@@ -241,6 +318,13 @@
   {
    "arg": "/interface/eoip set local-address",
    "path": ""
+  },
+  {
+   "arg": "/routing/id add id",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "ipv4-prefix": [
@@ -330,6 +414,13 @@
   {
    "arg": "/certificate set numbers",
    "path": ""
+  },
+  {
+   "arg": "/routing/id print from",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "item-ref": [
@@ -348,6 +439,13 @@
   {
    "arg": "/certificate/scep-server/ra add copy-from",
    "path": ""
+  },
+  {
+   "arg": "/routing/id get number",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "list": [
@@ -366,6 +464,13 @@
   {
    "arg": "/interface/bonding set slaves",
    "path": ""
+  },
+  {
+   "arg": "/routing/bgp/template add templates",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "mac": [
@@ -402,6 +507,13 @@
   {
    "arg": "/interface/bridge/calea add arp-dst-mac-address",
    "path": ""
+  },
+  {
+   "arg": "/routing/bgp/template add as",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "menu-path": [
@@ -430,6 +542,13 @@
   {
    "arg": "/certificate/scep-server/ra set template",
    "path": "/alt0"
+  },
+  {
+   "arg": "/routing/rule add table",
+   "path": "/alt0",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "script": [
@@ -460,6 +579,13 @@
   {
    "arg": "/ip/service set address",
    "path": ""
+  },
+  {
+   "arg": "/routing/id print proplist",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "string": [
@@ -478,6 +604,13 @@
   {
    "arg": "/certificate add name",
    "path": ""
+  },
+  {
+   "arg": "/routing/id add name",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "switch": [
@@ -488,6 +621,13 @@
   {
    "arg": "/routing/table set fib",
    "path": ""
+  },
+  {
+   "arg": "/ip/address print count-only",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "time-offset": [
@@ -534,6 +674,13 @@
   {
    "arg": "/interface/bridge/port add interface",
    "path": ""
+  },
+  {
+   "arg": "/routing/bgp/template add hold-time",
+   "path": "",
+   "since": "7.1beta3",
+   "until": "7.1beta3",
+   "variant": true
   }
  ],
  "value": [

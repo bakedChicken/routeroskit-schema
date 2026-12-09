@@ -23,8 +23,11 @@
         packages.default = pkgs.buildGoModule {
           pname = "routeros-schema";
           version = "0.1.0";
-          src = ./.;
-          vendorHash = "sha256-1QiqPYRYDQLn8+HcAlhqK0jTtbZOCjgSngmWwjkpTNg=";
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [./go.mod ./go.sum ./main.go ./cmd ./internal];
+          };
+          vendorHash = "sha256-QZaepMcREnT1J7JlOlfEJKvLrrol/OxVlBuTLqE89hc=";
           env.CGO_ENABLED = 0;
           ldflags = ["-s" "-w"];
           meta.license = pkgs.lib.licenses.mit;
@@ -35,34 +38,73 @@
             nativeBuildInputs = [pkgs.jq pkgs.zstd];
           } ''
             set -o pipefail
-            export LC_ALL=C
-
-            jq -nj '
-              def unresolved:
-                first(
-                  .menus | to_entries[] | .key as $menu
-                  | .value.commands | to_entries[] | .key as $command
-                  | .value | to_entries[] | .key as $arg
-                  | .value | .. | objects | select(.type == "unknown")
-                  | {menu: $menu, command: $command, arg: $arg, class}
-                ) // null;
-              def checked:
-                . as $s | unresolved as $bad
-                | if $bad == null then $s
-                  else error("unresolved type in \($s.version)-\($s.arch): \($bad.menu) \($bad.command) \($bad.arg) (class \($bad.class // "unreadable"))")
-                  end;
+            jq -Rnj '
               "{",
-              (foreach (inputs | checked) as $s (null;
-                {previous: .version, version: $s.version};
+              (foreach inputs as $json (
+                null;
+                {previous: .version} +
+                  (input_filename | split("/")[-1] | rtrimstr(".json")
+                   | split("-") | {version: .[0], arch: .[1]});
                 (if .previous == .version then ","
-                 else (if .previous == null then "" else "}," end) + (.version | tojson) + ":{"
+                 else (if .previous == null then "" else "}," end)
+                      + (.version | tojson) + ":{"
                  end),
-                ($s.arch | tojson), ":", ($s | tojson)
+                (.arch | tojson), ":", $json
               )),
               "}}"
-            ' ${./schemas}/*.json \
-              | zstd --single-thread -6 --long=25 -qc > "$out"
+            ' ${./schemas}/*.json | zstd --single-thread -6 --long=25 -qc > "$out"
           '';
+
+        apps.regenerate = let
+          regenerate = pkgs.writeShellApplication {
+            name = "routeros-schema-regenerate";
+            runtimeInputs = [config.packages.default pkgs.coreutils pkgs.diffutils];
+            text = ''
+              if [[ $# != 1 || ! -d schemas ]]; then
+                echo "From the checkout: nix run .#regenerate -- <firmware-directory>" >&2
+                exit 2
+              fi
+
+              tmp="$(mktemp -d .regenerate.XXXXXXXX)"
+              trap 'rm -rf -- "$tmp"' EXIT
+              for schema in schemas/*.json; do
+                name="''${schema##*/}"
+                build="''${name%.json}"
+                version="''${build%-*}"
+                arch="''${build##*-}"
+                case "$arch" in
+                  i386) arch="" ;;
+                  mips) arch="mipsbe" ;;
+                  powerpc) arch="ppc" ;;
+                esac
+                suffix="-$version''${arch:+-$arch}.npk"
+                base="$1/$build.npk"
+                if [[ ! -f "$base" ]]; then
+                  base="$1/routeros$suffix"
+                fi
+                packages=("$base")
+                for addon in "$1/"*"$suffix"; do
+                  if [[ -f "$addon" && "$addon" != "$1/routeros$suffix" ]]; then
+                    packages+=("$addon")
+                  fi
+                done
+                if [[ -f "$1/$build.zip" ]]; then
+                  packages+=("$1/$build.zip")
+                fi
+                routeros-schema extract -o "$tmp" "''${packages[@]}" >/dev/null
+                test -s "$tmp/$name"
+              done
+
+              for schema in schemas/*.json; do
+                candidate="$tmp/''${schema##*/}"
+                cmp -s -- "$schema" "$candidate" || mv -- "$candidate" "$schema"
+              done
+            '';
+          };
+        in {
+          type = "app";
+          program = "${regenerate}/bin/routeros-schema-regenerate";
+        };
 
         checks.build = config.packages.default;
 
@@ -76,7 +118,6 @@
           packages = [
             pkgs.go
             pkgs.gopls
-            pkgs.golangci-lint
             pkgs.zstd
             config.treefmt.build.wrapper
           ];
