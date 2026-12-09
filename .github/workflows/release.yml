@@ -3,6 +3,12 @@ name: Release schema archive
 on:
   push:
     tags: ['v[0-9]*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example v0.1.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -10,14 +16,23 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Validate release tag
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9][0-9A-Za-z._-]*$ ]]
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+
+      - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: cachix/install-nix-action@v31
 
       - name: Build schema archive
-        run: nix build .#schema-archive --out-link "$RUNNER_TEMP/routeros-schemas.json.zst"
+        run: nix build path:.#schema-archive --out-link "$RUNNER_TEMP/routeros-schemas.json.zst"
 
       - name: Publish release
         env:
@@ -30,7 +45,7 @@ jobs:
           base=$(git hash-object -w -t tree /dev/null)
           heading='Initial release.'
           while IFS= read -r tag; do
-            if [[ "$tag" == v[0-9]* && "$tag" != "$GITHUB_REF_NAME" ]] &&
+            if [[ "$tag" == v[0-9]* && "$tag" != "$RELEASE_TAG" ]] &&
                git merge-base --is-ancestor "refs/tags/$tag" HEAD; then
               base="refs/tags/$tag"
               heading="Since \`$tag\`."
@@ -49,5 +64,5 @@ jobs:
             fi
           } > "$RUNNER_TEMP/release.md"
 
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/routeros-schemas.json.zst" \
-            --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release.md"
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/routeros-schemas.json.zst" \
+            --verify-tag --title "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release.md"
